@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Investiční hra – výzkumná simulace</title>
+  <style>
+    :root { --bg:#f4f6f9; --card:#fff; --text:#1e293b; --muted:#64748b; --primary:#2563eb; --ok:#16a34a; --bad:#dc2626; --border:#e2e8f0; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:760px; margin:28px auto; padding:0 16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; box-shadow:0 4px 16px rgba(15,23,42,.04); margin-bottom:16px; }
+    h1,h2,h3 { margin-top:0; }
+    .muted { color:var(--muted); font-size:.95rem; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; }
+    .stat { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .stat .val { font-size:1.35rem; font-weight:700; }
+    .btn { display:inline-block; border:0; border-radius:10px; padding:11px 18px; font-weight:600; cursor:pointer; background:var(--primary); color:#fff; font-size:1rem; }
+    .btn.secondary { background:#e2e8f0; color:#0f172a; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+    input[type="number"], textarea, select { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; font:inherit; }
+    .likert { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+    .likert label { flex:1; min-width:36px; text-align:center; border:1px solid var(--border); border-radius:8px; padding:7px 4px; cursor:pointer; font-size:.9rem; background:#f8fafc; }
+    .likert input { display:none; }
+    .likert input:checked + span { font-weight:700; color:var(--primary); }
+    .likert label:has(input:checked) { border-color:var(--primary); background:#eff6ff; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:.82rem; font-weight:600; background:#e0f2fe; color:#0369a1; }
+    .ok { color:var(--ok); font-weight:700; }
+    .bad { color:var(--bad); font-weight:700; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <section id="s-intro" class="card">
+    <h1>Investiční simulace</h1>
+    <p>Zúčastněte se krátké výzkumné hry (cca 5–8 minut). Hrajete <strong>7 investičních kol</strong> proti počítačovému soupeři (botovi). Všechny investice jsou fiktivní a nehraje se o reálné peníze.</p>
+    <ul>
+      <li>Výsledky každé karty se vyhodnocují přesně podle uvedených pravděpodobností.</li>
+      <li>Účast je anonymní – nepoužíváme vaše jméno, pouze vygenerovaný kód.</li>
+      <li>Data se odešlou až na konci po vašem potvrzení.</li>
+    </ul>
+    <label class="row" style="cursor:pointer;">
+      <input type="checkbox" id="consent-check" />
+      <span>Potvrzuji, že mi je alespoň 18 let a souhlasím s účastí ve výzkumu.</span>
+    </label>
+    <div class="row">
+      <button class="btn" id="btn-start" disabled>Začít hru</button>
+    </div>
+  </section>
+
+  <section id="s-game" class="card hidden">
+    <div class="row" style="justify-content:space-between; margin-top:0;">
+      <span class="badge" id="round-label">Kolo 1 / 7</span>
+      <span class="badge" id="control-badge">Režim</span>
+    </div>
+
+    <div class="grid2">
+      <div class="stat">
+        <div class="muted">Váš kapitál</div>
+        <div class="val" id="p-capital">0 Kč</div>
+      </div>
+      <div class="stat">
+        <div class="muted">Kapitál soupeře (bot)</div>
+        <div class="val" id="b-capital">0 Kč</div>
+      </div>
+    </div>
+
+    <div class="card" style="background:#f8fafc; margin:14px 0;">
+      <h3 id="card-title">Karta investice</h3>
+      <p class="muted" id="card-desc"></p>
+      <div class="grid2">
+        <div class="stat"><div class="muted">Šance na výhru</div><div class="val ok" id="card-p">—</div></div>
+        <div class="stat"><div class="muted">Výhra / Ztráta</div><div class="val" id="card-gl">—</div></div>
+      </div>
+    </div>
+
+    <div id="high-control-ui">
+      <label class="muted">Kolik chcete investovat? (Kč, 0 = neinvestovat)</label>
+      <input type="number" id="bet-amount" min="0" step="100" value="1000" />
+      <div class="row">
+        <button class="btn" id="btn-invest">Investovat</button>
+        <button class="btn secondary" id="btn-skip">Přeskočit (0 Kč)</button>
+      </div>
+    </div>
+
+    <div id="low-control-ui" class="hidden">
+      <p class="muted">V tomto režimu za vás investiční částku rozděluje algoritmus. Klikněte pro vyhodnocení kola.</p>
+      <button class="btn" id="btn-auto-round">Vyhodnotit kolo</button>
+    </div>
+
+    <p id="round-feedback" style="margin-top:14px; font-weight:600;"></p>
+  </section>
+
+  <section id="s-survey" class="card hidden">
+    <h2>Konec hry a krátký dotazník</h2>
+    <div class="grid2">
+      <div class="stat">
+        <div class="muted">Váš konečný zůstatek</div>
+        <div class="val" id="res-player">0 Kč</div>
+        <div class="muted" id="res-return">Výnos: 0 %</div>
+      </div>
+      <div class="stat">
+        <div class="muted">Soupeř (bot)</div>
+        <div class="val" id="res-bot">0 Kč</div>
+        <div class="muted" id="res-outcome">—</div>
+      </div>
+    </div>
+
+    <form id="survey-form">
+      <p><strong>1. Posuvník: Nakolik svůj výsledek přičítáte své strategii oproti náhodě a počátečním podmínkám?</strong></p>
+      <div class="row" style="justify-content:space-between; margin-top:4px;">
+        <span class="muted">0 % (náhoda / podmínky)</span>
+        <strong id="slider-val">50 %</strong>
+        <span class="muted">100 % (strategie)</span>
+      </div>
+      <input type="range" id="slider-strategy" min="0" max="100" value="50" style="width:100%;" />
+
+      <p style="margin-top:18px;"><strong>2. Do jaké míry souhlasíte s těmito výroky?</strong> (1 = vůbec nesouhlasím, 7 = zcela souhlasím)</p>
+      <div id="likert-container"></div>
+
+      <p style="margin-top:18px;"><strong>3. Jaký jste měl/a počáteční kapitál oproti soupeři?</strong></p>
+      <select id="noticed-capital" required>
+        <option value="">— vyberte —</option>
+        <option value="higher">Vyšší než soupeř</option>
+        <option value="equal">Stejný jako soupeř</option>
+        <option value="lower">Nižší než soupeř</option>
+        <option value="unsure">Nevím / nevšiml(a) jsem si</option>
+      </select>
+
+      <label class="row" style="margin-top:12px;">
+        <input type="checkbox" id="played-before" />
+        <span>Tuto hru jsem už dříve hrál(a).</span>
+      </label>
+
+      <p style="margin-top:14px;"><strong>4. Poznámka (nepovinné – např. o čem podle vás výzkum byl):</strong></p>
+      <textarea id="note" rows="2"></textarea>
+
+      <div class="row" style="margin-top:18px;">
+        <button class="btn" type="submit" id="btn-submit">Odeslat data a dokončit</button>
+      </div>
+      <p id="save-status" class="muted"></p>
+    </form>
+  </section>
+
+  <section id="s-done" class="card hidden">
+    <h2>Děkujeme za účast!</h2>
+    <p>Tato studie zkoumá rozhodování a vnímání zásluhovosti v investiční hře. Počáteční kapitál byl přidělen algoritmem a všechny investiční karty se losovaly přesně podle uvedených pravděpodobností (očekávaná hodnota každé karty byla 0 %).</p>
+    <p class="muted">Váš anonymní kód pro případnou žádost o smazání dat: <strong id="final-code"></strong></p>
+    <p class="muted">Dotazy k výzkumu: doplnte-svuj-email@univerzita.cz</p>
+    <div class="row">
+      <button class="btn secondary" onclick="location.reload()">Hrát znovu</button>
+    </div>
+  </section>
+</div>
+
+<script>
+const SUPABASE_URL = "https://kqctbexxiuvepatgmvkf.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_25eyUjOpQ-bWdGnrod5LCg_3Whrxmht";
+
+const DECK = [
+  { title: "Fiktivní akcie NovaTech", desc: "Technologický sektor – vyšší kolísání.", p: 0.50, gain: 0.30, loss: 0.30 },
+  { title: "Městské dluhopisy", desc: "Konzervativnější varianta.", p: 0.60, gain: 0.20, loss: 0.30 },
+  { title: "Galerie moderního umění", desc: "Spekulativní investice.", p: 0.40, gain: 0.45, loss: 0.30 },
+  { title: "Startup EcoEnergy", desc: "Vyšší riziko i potenciál.", p: 0.50, gain: 0.40, loss: 0.40 },
+  { title: "Nemovitostní fond", desc: "Střední riziko.", p: 0.60, gain: 0.16, loss: 0.24 },
+  { title: "Vývozní komodity", desc: "Citlivé na tržní výkyvy.", p: 0.40, gain: 0.30, loss: 0.20 },
+  { title: "Index inovací", desc: "Závěrečná vyrovnaná nabídka.", p: 0.50, gain: 0.25, loss: 0.25 }
+];
+
+const LIKERT_ITEMS = [
+  { id: "deservingness_1", text: "Svůj konečný výsledek v této hře považuji za zasloužený." },
+  { id: "deservingness_2", text: "Získal(a) jsem přesně takový výsledek, jaký si vzhledem ke hře zasloužím." },
+  { id: "deservingness_3", text: "Konečný rozdíl oproti soupeři považuji za oprávněný
