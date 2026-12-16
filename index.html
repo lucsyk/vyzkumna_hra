@@ -172,4 +172,165 @@ const DECK = [
 const LIKERT_ITEMS = [
   { id: "deservingness_1", text: "Svůj konečný výsledek v této hře považuji za zasloužený." },
   { id: "deservingness_2", text: "Získal(a) jsem přesně takový výsledek, jaký si vzhledem ke hře zasloužím." },
-  { id: "deservingness_3", text: "Konečný rozdíl oproti soupeři považuji za oprávněný
+  { id: "deservingness_3", text: "Konečný rozdíl oproti soupeři považuji za oprávněný." },
+  { id: "attr_strategy", text: "Výsledek byl hlavně důsledkem mé strategie / rozhodování." },
+  { id: "attr_luck", text: "Výsledek byl hlavně důsledkem štěstí / náhody." },
+  { id: "attr_capital", text: "Výsledek byl hlavně důsledkem počátečního kapitálu." }
+];
+
+let state = {};
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("cs-CZ") + " Kč";
+
+$("consent-check").addEventListener("change", e => $("btn-start").disabled = !e.target.checked);
+$("slider-strategy").addEventListener("input", e => $("slider-val").textContent = e.target.value + " %");
+
+function buildLikert() {
+  const box = $("likert-container");
+  box.innerHTML = "";
+  LIKERT_ITEMS.forEach(item => {
+    const div = document.createElement("div");
+    div.style.marginBottom = "10px";
+    div.innerHTML = `<div>${item.text}</div><div class="likert">${
+      [1,2,3,4,5,6,7].map(v => `<label><input type="radio" name="${item.id}" value="${v}" required><span>${v}</span></label>`).join("")
+    }</div>`;
+    box.appendChild(div);
+  });
+}
+
+function initGame() {
+  const higher = Math.random() < 0.5;
+  const highCtrl = Math.random() < 0.5;
+  const botStart = 10000;
+  const playerStart = higher ? 15000 : 10000;
+
+  state = {
+    code: "P-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+    capitalCondition: higher ? "higher" : "equal",
+    controlCondition: highCtrl ? "high" : "low",
+    playerStart, botStart,
+    playerCapital: playerStart,
+    botCapital: botStart,
+    round: 0,
+    log: []
+  };
+
+  $("s-intro").classList.add("hidden");
+  $("s-game").classList.remove("hidden");
+  $("control-badge").textContent = highCtrl ? "Rozhodujete vy" : "Investuje algoritmus";
+  $("high-control-ui").classList.toggle("hidden", !highCtrl);
+  $("low-control-ui").classList.toggle("hidden", highCtrl);
+  renderRound();
+}
+
+function renderRound() {
+  const c = DECK[state.round];
+  $("round-label").textContent = `Kolo ${state.round + 1} / ${DECK.length}`;
+  $("p-capital").textContent = fmt(state.playerCapital);
+  $("b-capital").textContent = fmt(state.botCapital);
+  $("card-title").textContent = c.title;
+  $("card-desc").textContent = c.desc;
+  $("card-p").textContent = Math.round(c.p * 100) + " %";
+  $("card-gl").innerHTML = `<span class="ok">+${Math.round(c.gain * 100)} %</span> / <span class="bad">−${Math.round(c.loss * 100)} %</span>`;
+  $("bet-amount").max = Math.max(0, Math.floor(state.playerCapital));
+  $("bet-amount").value = Math.min(2000, Math.max(0, Math.floor(state.playerCapital)));
+}
+
+function playRound(playerBet) {
+  const c = DECK[state.round];
+  const bet = Math.max(0, Math.min(playerBet, state.playerCapital));
+  const pWin = Math.random() < c.p;
+  const pDelta = bet * (pWin ? c.gain : -c.loss);
+
+  const botBet = Math.round(state.botCapital * 0.2);
+  const bWin = Math.random() < c.p;
+  const bDelta = botBet * (bWin ? c.gain : -c.loss);
+
+  state.playerCapital = Math.max(0, state.playerCapital + pDelta);
+  state.botCapital = Math.max(0, state.botCapital + bDelta);
+
+  state.log.push({ round: state.round + 1, card: c.title, pBet: bet, pWin, pDelta: Math.round(pDelta), bBet: botBet, bWin, bDelta: Math.round(bDelta) });
+
+  $("round-feedback").innerHTML = bet === 0
+    ? `Kolo přeskočeno. Soupeř: ${bDelta >= 0 ? "+" : ""}${fmt(bDelta)}.`
+    : `Vaše investice: <span class="${pDelta >= 0 ? "ok" : "bad"}">${pDelta >= 0 ? "+" : ""}${fmt(pDelta)}</span> · Soupeř: ${bDelta >= 0 ? "+" : ""}${fmt(bDelta)}`;
+
+  state.round++;
+  if (state.round >= DECK.length) {
+    setTimeout(showSurvey, 700);
+  } else {
+    renderRound();
+  }
+}
+
+function showSurvey() {
+  $("s-game").classList.add("hidden");
+  $("s-survey").classList.remove("hidden");
+  buildLikert();
+  const retPct = ((state.playerCapital - state.playerStart) / state.playerStart) * 100;
+  $("res-player").textContent = fmt(state.playerCapital);
+  $("res-return").textContent = `Vlastní výnos: ${retPct >= 0 ? "+" : ""}${retPct.toFixed(1)} %`;
+  $("res-bot").textContent = fmt(state.botCapital);
+  $("res-outcome").textContent = state.playerCapital >= state.botCapital ? "Výhra oproti soupeři" : "Prohra oproti soupeři";
+}
+
+$("btn-start").addEventListener("click", initGame);
+$("btn-invest").addEventListener("click", () => playRound(Number($("bet-amount").value) || 0));
+$("btn-skip").addEventListener("click", () => playRound(0));
+$("btn-auto-round").addEventListener("click", () => playRound(Math.round(state.playerCapital * 0.2)));
+
+$("survey-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("btn-submit").disabled = true;
+  $("save-status").textContent = "Odesílám data...";
+
+  const getVal = id => Number(document.querySelector(`input[name="${id}"]:checked`).value);
+  const retPct = Number((((state.playerCapital - state.playerStart) / state.playerStart) * 100).toFixed(2));
+
+  const payload = {
+    participant_code: state.code,
+    capital_condition: state.capitalCondition,
+    control_condition: state.controlCondition,
+    player_start_capital: state.playerStart,
+    bot_start_capital: state.botStart,
+    player_final_capital: Math.round(state.playerCapital),
+    bot_final_capital: Math.round(state.botCapital),
+    player_return_pct: retPct,
+    won_against_bot: state.playerCapital >= state.botCapital,
+    slider_strategy: Number($("slider-strategy").value),
+    deservingness_1: getVal("deservingness_1"),
+    deservingness_2: getVal("deservingness_2"),
+    deservingness_3: getVal("deservingness_3"),
+    attr_strategy: getVal("attr_strategy"),
+    attr_luck: getVal("attr_luck"),
+    attr_capital: getVal("attr_capital"),
+    noticed_capital: $("noticed-capital").value,
+    played_before: $("played-before").checked,
+    note: $("note").value.trim(),
+    rounds_log: state.log
+  };
+
+  try {
+    if (!SUPABASE_URL.startsWith("http")) throw new Error("Chybí Supabase URL/klíč (testovací režim).");
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/game_sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`Chyba serveru: ${res.status}`);
+  } catch (err) {
+    console.warn("Data nebyla odeslána:", err.message, payload);
+  }
+
+  $("s-survey").classList.add("hidden");
+  $("s-done").classList.remove("hidden");
+  $("final-code").textContent = state.code;
+});
+</script>
+</body>
+</html>
