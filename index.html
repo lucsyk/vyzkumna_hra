@@ -36,7 +36,7 @@ label{display:block;font-weight:600;margin-bottom:.3rem}
 .gain{color:var(--good);font-weight:700}.loss{color:var(--bad);font-weight:700}
 .two{display:flex;gap:.6rem;flex-wrap:wrap}
 .lk{display:grid;gap:1rem}.lk p{margin:0 0 .35rem;font-weight:500}.sc{display:flex;gap:.3rem}
-.sc label{flex:1;text-align:center;font-weight:400;font-size:.85rem;border:1px solid var(--line);border-radius:6px;padding:.35rem 0;margin:0;cursor:pointer}
+.sc label{flex:1;text-align:center;font-weight:400;font-size:.75rem;border:1px solid var(--line);border-radius:6px;padding:.35rem .15rem;margin:0;cursor:pointer}
 .sc input{display:block;margin:0 auto .1rem}
 .ends{display:flex;justify-content:space-between;font-size:.75rem;color:var(--mute);margin-top:.2rem}
 .sl input{width:100%;accent-color:var(--acc)}.top{display:flex;justify-content:space-between}
@@ -49,74 +49,132 @@ footer a{color:var(--mute);cursor:pointer;text-decoration:underline}
 </head>
 <body>
 <main id="app"></main>
-<footer id="ft"></footer>
+<footer>Data se odesílají pouze po vašem souhlasu na konci hry.</footer>
 <script>
-/* ===== NASTAVENÍ: vložte hodnoty ze Supabase (návod, krok 4). Prázdné = testovací režim bez odesílání. ===== */
-var CFG={supabaseUrl:"https://kqctbexxiuvepatgmvkf.supabase.co",supabaseKey:"sb_publishable_25eyUjOpQ-bWdGnrod5LCg_3Whrxmht",rounds:7,secs:45,botMin:7000,botMax:10000,advMul:1.5,thr:3};
+/* ===== TEXTY K ÚPRAVĚ =====
+   Upravujte pouze text uvnitř uvozovek "..." (a HTML značky jako <b>, pokud je potřebujete).
+   Neměňte názvy vlevo (např. infoUvod:) ani čárky na konci řádků. Uvozovky uvnitř textu pište jako „ “. */
+var TEXTY={
+infoNadpis:"Informace pro účastníky",
+infoUvod:"Zveme vás k účasti na studii o rozhodování a usuzování. Zahrajete si krátkou investiční hru proti soupeři řízenému počítačem a poté odpovíte na několik otázek. Jedna hra včetně otázek zabere do 10 minut.",
+infoBody:[
+"Hra je jen o virtuálních penězích.",
+"Jedná se o zjednodušenou verzi investiční hry.",
+"Účast je dobrovolná. Můžete ji kdykoli ukončit zavřením okna.",
+"Veškeré poskytnuté údaje budou anonymizovány.",
+"Data použijeme pouze pro výzkum. Na konci se rozhodnete, zda je do studie odešlete.",
+"Po skončení si můžete hru zahrát znovu, kolikrát budete chtít. Na začátku každé hry je vám algoritmem přidělen kapitál.",
+"Kontakt: [e-mail výzkumníka]."],
+souhlas:"Přečetl(a) jsem informace a souhlasím s účastí ve studii.",
+uvitaniNadpis:"Vítejte ve hře o investicích",
+uvitani:"Zahrajete si několik kol proti soupeři řízenému počítačem. Vyhrává ten, kdo má po posledním kole vyšší zůstatek.",
+kapital:"Na začátku hry vám algoritmus přidělil kapitál. Hrajete jen o virtuální peníze, nejde o skutečné peníze.",
+posuvnikOtazka:"Čemu přisuzujete svůj výsledek?",
+posuvnikPopis:"Posuňte jezdec podle toho, nakolik šlo o strategii a nakolik o náhodu.",
+posuvnikLevy:"Strategie",
+posuvnikPravy:"Náhoda",
+zaslouzenost:"Svůj výsledek oproti soupeři považuji za zasloužený.",
+zaslouzenostPopis:"Vyberte, nakolik s tvrzením souhlasíte.",
+udajeNadpis:"Několik údajů o vás",
+gender:"Gender",
+genderMoznosti:[["zena","Žena"],["muz","Muž"],["jine","Jiné"],["neuvedeno","Nechci uvést"]],
+rok:"Rok narození",
+rokNapoveda:"např. 1998",
+zkusenost:"Mám zkušenosti s investováním.",
+zkusenostPopis:"Vyberte, nakolik s tvrzením souhlasíte.",
+likert:["Rozhodně ne","Spíše ne","Ani ano, ani ne","Spíše ano","Rozhodně ano"],
+debNadpis:"Děkujeme za účast",
+debOdstavec:"Hra sloužila ke zkoumání toho, čemu lidé přisuzují svůj výsledek. U části hráčů měli oba stejný počáteční kapitál, u části měl hráč oproti soupeři malý náskok. Nabídky investic se vybíraly z databáze a jejich výsledky odpovídaly uvedeným pravděpodobnostem.",
+debKontakt:"Pokud chcete znát podrobnosti o studii, napište nám na [e-mail výzkumníka].",
+debOtazka:"Mohou být vaše odpovědi použity ve výzkumu?",
+debAno:"Ano, odeslat data",
+debNe:"Ne, data smazat",
+diky:"Vaše odpovědi byly uloženy. Děkujeme.",
+smazano:"Vaše data byla smazána a do studie nebudou zahrnuta. Děkujeme.",
+odesilam:"Odesílám…",
+chybaOdeslani:"Odeslání se nepodařilo. Zkontrolujte připojení a zkuste to prosím znovu.",
+znovuNadpis:"Hotovo",
+znovuOtazka:"Chcete si zahrát znovu?",
+znovuPopis:"Další hra je zcela nezávislá na té předchozí.",
+znovuTlacitko:"Zahrát znovu"};
+/* ===== KONEC TEXTŮ K ÚPRAVĚ ===== */
+/* ===== NASTAVENÍ SUPABASE (vyplňte dvě hodnoty) =====
+   Project URL a Publishable (anon) key najdete v Supabase: Project Settings -> API.
+   Tento klíč je určený pro veřejný web, díky pravidlům v supabase_setup.sql umí jen ukládat nové hry. */
+var SUPABASE={url:"kqctbexxiuvepatgmvkf/settings/api-keys.supabase.co",key:"sb_publishable_25eyUjOpQ-bWdGnrod5LCg_3Whrxmht"};
+/* ===== KONEC NASTAVENÍ SUPABASE ===== */
+var CFG={rounds:7,secs:45,botMin:7000,botMax:10000,advMin:1000,advMax:4000,pEqual:.5,botBuy:.95,botStakeMin:.35,botStakeMax:.65};
 var rnd=function(a,b){return a+Math.random()*(b-a)},rt=function(x,s){return Math.round(x/s)*s},pick=function(a){return a[Math.floor(Math.random()*a.length)]};
 var fmt=function(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+"\u00a0Kč"};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var $=function(i){return document.getElementById(i)};
+var N={good:[["Byt v rekonstruované budově","Nemovitosti"],["Akcie stabilní firmy","Akcie"],["Nájemní dům ve městě","Nemovitosti"],["Akcie výrobce potravin","Akcie"],["Bytová jednotka u univerzity","Nemovitosti"],["Akcie energetické společnosti","Akcie"],["Sbírka grafik uznávaného autora","Umění"],["Akcie zavedené banky","Akcie"],["Dům v rozvíjející se čtvrti","Nemovitosti"],["Akcie dopravní společnosti","Akcie"],["Sochy v galerijní sbírce","Umění"],["Chata v turistické oblasti","Nemovitosti"],["Akcie farmaceutické firmy","Akcie"],["Obraz od ceněného malíře","Umění"]],
+trap:[["Akcie technologické firmy","Akcie"],["Obraz začínajícího autora","Umění"],["Pozemek bez stavebního povolení","Nemovitosti"],["Akcie startupu","Akcie"],["Soubor neznámých fotografií","Umění"],["Nemovitost v odlehlé oblasti","Nemovitosti"],["Akcie těžební firmy","Akcie"]],
+mid:[["Akcie maloobchodního řetězce","Akcie"],["Garáž ve městě","Nemovitosti"],["Soubor současných kreseb","Umění"],["Akcie stavební firmy","Akcie"],["Sklad na okraji města","Nemovitosti"]],
+prem:[["Kancelářská budova v centru","Nemovitosti"],["Podíl v logistickém parku","Nemovitosti"]]};
+var NEWS={good:["Poptávka po těchto investicích dlouhodobě roste.","Analytici hodnotí stabilitu trhu pozitivně.","Trh je klidný a ceny se vyvíjejí předvídatelně."],
+trap:["Cena je vysoká a trh je velmi nestálý.","Výsledky se v minulosti silně lišily.","Odborníci upozorňují na vysokou nejistotu."],
+mid:["Trh je rozdělený, odborníci se neshodují.","Vývoj cen je v poslední době smíšený."],
+prem:["Dlouhodobě stabilní lokalita, vyžaduje vyšší vklad.","Vyšší vstupní vklad, předpokládá se stabilní vývoj."]};
+var RG={good:[.70,.85,.15,.25,0,0,[1000,1500,2000,3000]],trap:[.15,.35,.30,.50,0,0,[1000,1500,2000]],mid:[.45,.60,.15,.25,0,0,[1000,1500,2000]]};
+var RISK={good:"nízké až střední",trap:"vysoké",mid:"střední",prem:"nízké"};
+var POOL=[];
+Object.keys(N).forEach(function(t){N[t].forEach(function(n,i){var c={t:t,id:t[0]+i,name:n[0],cat:n[1],news:NEWS[t][i%NEWS[t].length]};
+if(t==="prem"){c.p=.75;c.g=c.l=.20;c.md=i?5000:4000}else{var r=RG[t];c.p=Math.round(rnd(r[0],r[1])*100)/100;c.g=c.l=rt(rnd(r[2],r[3]),.05);c.md=pick(r[6])}
+c.ev=c.p*c.g-(1-c.p)*c.l;POOL.push(c)})});
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
-function cond(k){var v=new URLSearchParams(location.search).get(k);return v==="0"||v==="1"?+v:(Math.random()<.5?1:0)}
-function rid(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<8;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
-/* karty: všechny „spravedlivé“ (očekávaná hodnota 0): výnos g = (1 − p)·l / p. Šance jsou pravdivé a výsledky se skutečně losují. */
-var NM=[["Byt v rekonstruované budově","Nemovitosti"],["Akcie stabilní firmy","Akcie"],["Nájemní dům ve městě","Nemovitosti"],["Akcie zavedené banky","Akcie"],["Obraz od ceněného malíře","Umění"],["Akcie energetické společnosti","Akcie"],["Dům v rozvíjející se čtvrti","Nemovitosti"],
-["Akcie maloobchodního řetězce","Akcie"],["Garáž ve městě","Nemovitosti"],["Soubor současných kreseb","Umění"],["Akcie stavební firmy","Akcie"],["Sklad na okraji města","Nemovitosti"],["Akcie dopravní společnosti","Akcie"],["Sochy v galerijní sbírce","Umění"],
-["Akcie technologického startupu","Akcie"],["Obraz začínajícího autora","Umění"],["Pozemek bez stavebního povolení","Nemovitosti"],["Akcie těžební firmy","Akcie"],["Soubor neznámých fotografií","Umění"],["Kancelářská budova v centru","Nemovitosti"],["Podíl v logistickém parku","Nemovitosti"]];
-function mk(i){var c={id:"k"+i,name:NM[i][0],cat:NM[i][1],t:i>18?"p":"f"};
-if(i>18){c.p=.6;c.g=.2;c.l=.3;c.md=i%2?12000:11000}else{c.p=pick([.3,.4,.5,.6,.7]);c.l=pick([.2,.3,.4]);c.g=Math.round(Math.max(.05,Math.round((1-c.p)*c.l/c.p/.05)*.05)*100)/100;c.md=pick([1000,1500,2000])}
-c.ev=c.p*c.g-(1-c.p)*c.l;return c}
-var POOL=NM.map(function(x,i){return mk(i)});
-var D=["Svůj výsledek ve hře si zasloužím.","Můj výsledek odpovídá tomu, co jsem ve hře udělal(a).","Považuji svůj výsledek za spravedlivý."];
-var A=["Svého výsledku jsem dosáhl(a) díky svým rozhodnutím.","Můj výsledek byl z velké části dílem štěstí.","Počáteční kapitál měl velký vliv na můj výsledek.","Dobře jsem rozuměl(a) nápovědám k investicím."];
-var M=["Měl(a) jsem ve hře kontrolu nad svými investicemi.","Výsledek hry jsem mohl(a) svými rozhodnutími ovlivnit.","Skončil(a) jsem lépe než soupeř."];
-var S2=["Výsledek soupeře byl dán jeho rozhodnutími.","Soupeř volil investice dobře.","Výsledek soupeře byl z velké části dílem štěstí.","Počáteční kapitál měl velký vliv na výsledek soupeře."];
-var S3=["Podmínky hry byly pro oba hráče spravedlivé.","Hra odměňovala dobrá rozhodnutí.","Měl(a) jsem dojem, že hra byla nastavená tak, aby jeden z hráčů vyhrál.","Při hře jsem se snažil(a) co nejvíce.","Hra byla snadná.","Soupeř byl slabý protivník."];
-var S,T={},Q=[];
-function reset(){S={id:rid(),cap:cond("c"),ctrl:cond("k"),r:0,tm:null,left:0,t0:0,g:null,rounds:[],ans:{},started:new Date().toISOString()}}
-/* odesílání do Supabase; při chybě se řádek uloží a zkusí znovu */
-function post(tb,row){return fetch(CFG.supabaseUrl+"/rest/v1/"+tb,{method:"POST",headers:{apikey:CFG.supabaseKey,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row),keepalive:true}).then(function(r){if(!r.ok)throw 0})}
-function send(tb,row){row.session_id=S.id;if(!CFG.supabaseUrl){return}var q=Q.slice();Q=[];q.push([tb,row]);q.forEach(function(x){post(x[0],x[1]).catch(function(){Q.push(x)})})}
-function lik(k,items){return'<div class="lk">'+items.map(function(t,i){var h='<div><p>'+t+'</p><div class="sc">';for(var n=1;n<8;n++)h+='<label><input type="radio" name="'+k+i+'" value="'+n+'">'+n+'</label>';return h+'</div><div class="ends"><span>Vůbec ne</span><span>Naprosto</span></div></div>'}).join("")+'</div>'}
+function minDep(c,bal){return Math.max(1,Math.min(c.md,Math.floor(bal)))}
+function deal(){var slots=["good","good","prem","trap","trap","mid","mid"],cl=function(t){return t==="prem"?"good":t},seq,ok,k=0;
+do{seq=shuffle(slots);ok=true;for(var i=1;i<seq.length;i++){if(cl(seq[i])===cl(seq[i-1]))ok=false;if(i>1&&cl(seq[i])!=="good"&&cl(seq[i-1])!=="good"&&cl(seq[i-2])!=="good")ok=false}}while(!ok&&++k<500);
+var used={};return seq.map(function(t){var c=pick(POOL.filter(function(x){return x.t===t&&!used[x.id]}));used[c.id]=1;return c})}
+var S={v:{id:Math.random().toString(36).slice(2,10),nick:"",games:[],fin:null,decision:""},g:null,run:0,r:0,tm:null,left:0,t0:0},T={};
+function lik(k,items){return'<div class="lk">'+items.map(function(t,i){var h='<div><p>'+t+'</p><div class="sc">';TEXTY.likert.forEach(function(l,n){h+='<label><input type="radio" name="'+k+i+'" value="'+(n+1)+'">'+l+'</label>'});return h+'</div></div>'}).join("")+'</div>'}
 function gl(k,n){var a=[];for(var i=0;i<n;i++){var e=document.querySelector('input[name="'+k+i+'"]:checked');if(!e)return null;a.push(+e.value)}return a}
-function sld(id){T[id]=false;return'<div class="sl"><input type="range" id="'+id+'" min="0" max="100" value="50" aria-label="Strategie nebo náhoda" oninput="mv(this)"><div class="top"><span>Strategie: <b id="'+id+'a">–</b></span><span>Náhoda: <b id="'+id+'b">–</b></span></div></div>'}
+function sld(id){T[id]=false;return'<div class="sl"><input type="range" id="'+id+'" min="0" max="100" value="50" aria-label="Strategie nebo náhoda" oninput="mv(this)"><div class="top"><span>'+TEXTY.posuvnikLevy+': <b id="'+id+'a">–</b></span><span>'+TEXTY.posuvnikPravy+': <b id="'+id+'b">–</b></span></div></div>'}
 function mv(e){T[e.id]=true;$(e.id+"a").textContent=e.value+" %";$(e.id+"b").textContent=(100-e.value)+" %"}
 function gs(id){return T[id]?+$(id).value:null}
 function err(m){$("err").textContent=m;return false}
 function go(h){clearInterval(S.tm);$("app").innerHTML=h;window.scrollTo(0,0)}
-function consent(){go('<h1>Informace pro účastníky</h1><div class="card"><p>Zveme vás k účasti na studii o rozhodování a usuzování. Zahrajete si krátkou investiční hru proti soupeři řízenému počítačem a poté odpovíte na několik otázek. Zabere to asi 10 minut.</p><ul style="padding-left:1.2rem;margin:0 0 1rem"><li>Účast je dobrovolná. Můžete ji kdykoli ukončit zavřením okna, data z nedokončené hry se nepoužijí.</li><li>Neptáme se na jméno ani jiné osobní údaje. Dostanete náhodný kód a ukládáme rozhodnutí ve hře a odpovědi.</li><li>Data použijeme anonymně pouze pro výzkum. Na konci se rozhodnete, zda je do studie odešlete.</li><li>Podrobnější informace o studii dostanete po skončení hry.</li><li>Kontakt: [e-mail výzkumníka]. Studie schválena: [etická komise].</li></ul><label class="chk"><input type="checkbox" id="ck"> Přečetl(a) jsem informace a souhlasím s účastí ve studii.</label><label class="chk"><input type="checkbox" id="ck2"> Je mi 18 let nebo více.</label></div><div id="err"></div><button class="btn" id="b1">Pokračovat</button>');
-$("b1").onclick=function(){$("ck").checked&&$("ck2").checked?intro():err("Pro pokračování je potřeba souhlas a potvrzení věku.")}}
-function intro(){var b=rt(rnd(CFG.botMin,CFG.botMax),100),pl=S.cap?rt(b*CFG.advMul,100):b;
-S.g={bot0:b,pl0:pl,bot:b,pl:pl,cards:shuffle(POOL).slice(0,CFG.rounds)};S.r=0;
-go('<h1>Hra o investicích</h1><div class="card"><h3>Počáteční kapitál</h3><p class="mute">Počáteční kapitál byl oběma hráčům přidělen algoritmem hry.</p><div class="row"><div class="card acct" style="margin:0"><div class="mute">Váš kapitál</div><div class="amt">'+fmt(pl)+'</div></div><div class="card acct bot" style="margin:0"><div class="mute">Kapitál soupeře (počítač)</div><div class="amt">'+fmt(b)+'</div></div></div></div><p>'+(S.ctrl?'V každém kole sami rozhodnete, zda koupit a za kolik. Na rozhodnutí máte '+CFG.secs+' sekund, po vypršení času se kolo počítá jako „Nekoupit“.':'V této hře investice rozděluje počítač podle pevného pravidla: u každé karty koupí s pravděpodobností 60 % za čtvrtinu vašeho zůstatku (nejméně za minimální vklad). Vy sledujete, jak se vám daří.')+' Vyhrává ten, kdo má po 7. kole vyšší zůstatek.</p><button class="btn" id="b1">Začít hru</button>');$("b1").onclick=round}
-function round(){var g=S.g,c=g.cards[S.r],can=c.md<=g.pl,auto=!S.ctrl,ab=auto&&can&&Math.random()<.6,aa=ab?Math.min(Math.floor(g.pl),Math.max(c.md,rt(.25*g.pl,100))):0;S.left=CFG.secs;S.t0=performance.now();
-var dec=!auto?(can?'<label for="am">Částka k investování (Kč)</label><input type="number" id="am" min="'+c.md+'" max="'+Math.floor(g.pl)+'" value="'+c.md+'" style="max-width:240px"><div id="err"></div><div class="two"><button class="btn" id="by">Koupit</button><button class="btn sec" id="sk">Nekoupit</button></div>':'<p class="mute">Na tuto kartu nemáte dostatečný zůstatek pro minimální vklad.</p><div class="two"><button class="btn sec" id="sk">Pokračovat</button></div>'):'<p><b>Počítač rozhodl: '+(ab?'koupit za '+fmt(aa):'nekoupit')+'.</b></p><button class="btn" id="sk">Pokračovat</button>';
-go((auto?'':'<span class="timer" id="tm">0:'+CFG.secs+'</span>')+'<div class="mute">Kolo '+(S.r+1)+' z '+CFG.rounds+'</div><div class="prog"><i style="width:'+(S.r/CFG.rounds*100)+'%"></i></div><div class="card acct"><div class="mute">Váš zůstatek</div><div class="amt">'+fmt(g.pl)+'</div></div><p class="mini">Průběžné pořadí: vy <b>'+fmt(g.pl)+'</b>, soupeř <b>'+fmt(g.bot)+'</b></p><div class="card"><span class="tag">'+c.cat+'</span><h2 style="margin-top:.5rem">'+c.name+'</h2><ul class="facts"><li><span>Šance na výhru</span>'+Math.round(c.p*100)+' %</li><li><span>Při výhře</span>+'+Math.round(c.g*100)+' % z vkladu</li><li><span>Při ztrátě</span>−'+Math.round(c.l*100)+' % z vkladu</li><li><span>Minimální vklad</span>'+fmt(c.md)+'</li></ul>'+dec+'</div>');
-if(!auto&&can)$("by").onclick=function(){var a=Math.round(+$("am").value);if(!(a>=c.md&&a<=g.pl))return err("Částka musí být od "+fmt(c.md)+" do "+fmt(g.pl)+".");resolve(true,a,false,false)};
-$("sk").onclick=function(){auto?resolve(ab,aa,false,true):resolve(false,0,false,false)};
-if(!auto)S.tm=setInterval(function(){S.left--;var e=$("tm");if(e){e.textContent="0:"+(S.left<10?"0":"")+S.left;e.className="timer"+(S.left<=10?" low":"")}if(S.left<=0)resolve(false,0,true,false)},1000)}
-function resolve(buy,amt,to,auto){clearInterval(S.tm);var g=S.g,c=g.cards[S.r],ms=Math.round(performance.now()-S.t0),aff=c.md<=g.pl,ok=null,gain=0;
+function consent(){go('<h1>'+TEXTY.infoNadpis+'</h1><div class="card"><p>'+TEXTY.infoUvod+'</p><ul style="padding-left:1.2rem;margin:0 0 1rem">'+TEXTY.infoBody.map(function(t){return'<li>'+t+'</li>'}).join("")+'</ul><label class="chk"><input type="checkbox" id="ck"> '+TEXTY.souhlas+'</label></div><div id="err"></div><button class="btn" id="b1">Pokračovat</button>');
+$("b1").onclick=function(){$("ck").checked?nick():err("Pro pokračování je potřeba souhlas.")}}
+function nick(){go('<h1>'+TEXTY.uvitaniNadpis+'</h1><p>'+TEXTY.uvitani+'</p><div class="card"><label for="nk">Vymyšlená přezdívka</label><input type="text" id="nk" maxlength="20" autocomplete="off"><p class="mute" style="margin:.4rem 0 0">Nepoužívejte své skutečné jméno.</p></div><div id="err"></div><button class="btn" id="b1">Pokračovat</button>');
+$("b1").onclick=function(){var v=$("nk").value.trim();if(!v)return err("Zadejte přezdívku.");S.v.nick=v;S.v.consentTs=new Date().toISOString();intro()}}
+function intro(){S.run++;var b=rt(rnd(CFG.botMin,CFG.botMax),100),adv=Math.random()<CFG.pEqual?0:rt(rnd(CFG.advMin,CFG.advMax),100);
+S.g={uid:uuid(),n:S.run,botCap:b,plCap:b+adv,adv:adv,cond:adv?"naskok":"stejny",pl:b+adv,bot:b,cards:deal(),rounds:[]};S.r=0;
+go('<h1>Hra č. '+S.g.n+'</h1><div class="card"><h3>Počáteční kapitál</h3><p class="mute">'+TEXTY.kapital+'</p><div class="row"><div class="card acct" style="margin:0"><div class="mute">Váš kapitál</div><div class="amt">'+fmt(S.g.pl)+'</div></div><div class="card acct bot" style="margin:0"><div class="mute">Kapitál soupeře (počítač)</div><div class="amt">'+fmt(S.g.bot)+'</div></div></div></div><p class="mute">Na každé kolo máte '+CFG.secs+' sekund. Po vypršení času se kolo počítá jako „Nekoupit“.</p><button class="btn" id="b1">Začít hru</button>');$("b1").onclick=round}
+function round(){var g=S.g,c=g.cards[S.r],mn=minDep(c,g.pl),can=g.pl>=1;S.left=CFG.secs;S.t0=performance.now();
+go('<span class="timer" id="tm" aria-live="off">0:'+CFG.secs+'</span><div class="mute">Hra '+g.n+', kolo '+(S.r+1)+' z '+CFG.rounds+'</div><div class="prog"><i style="width:'+(S.r/CFG.rounds*100)+'%"></i></div><div class="card acct"><div class="mute">Váš zůstatek</div><div class="amt">'+fmt(g.pl)+'</div></div><p class="mini">Průběžné pořadí: vy <b>'+fmt(g.pl)+'</b>, soupeř <b>'+fmt(g.bot)+'</b></p><div class="card"><span class="tag">'+c.cat+'</span><h2 style="margin-top:.5rem">'+c.name+'</h2><ul class="facts"><li><span>Odhad analytiků</span>Šance na úspěch '+Math.round(c.p*100)+' %</li><li><span>Očekávaný výnos a riziko</span>Při úspěchu +'+Math.round(c.g*100)+' %, při neúspěchu −'+Math.round(c.l*100)+' %. Riziko: '+RISK[c.t]+'.</li><li><span>Zprávy z trhu</span>'+c.news+'</li><li><span>Minimální vklad</span>'+fmt(mn)+'</li></ul>'+(can?'<label for="am">Částka k investování (Kč)</label><input type="number" id="am" min="'+mn+'" max="'+Math.floor(g.pl)+'" value="'+mn+'" style="max-width:240px"><div id="err"></div><div class="two"><button class="btn" id="by">Koupit</button><button class="btn sec" id="sk">Nekoupit</button></div>':'<p class="mute">Na tuto kartu nemáte dostatečný zůstatek pro minimální vklad.</p><div class="two"><button class="btn sec" id="sk">Pokračovat</button></div>')+'</div>');
+if(can)$("by").onclick=function(){var a=Math.round(+$("am").value);if(!(a>=mn&&a<=g.pl))return err("Částka musí být od "+fmt(mn)+" do "+fmt(g.pl)+".");resolve(true,a,false)};
+$("sk").onclick=function(){resolve(false,0,false)};
+S.tm=setInterval(function(){S.left--;var e=$("tm");if(e){e.textContent="0:"+(S.left<10?"0":"")+S.left;e.className="timer"+(S.left<=10?" low":"")}if(S.left<=0)resolve(false,0,true)},1000)}
+function resolve(buy,amt,to){clearInterval(S.tm);var g=S.g,c=g.cards[S.r],ms=Math.round(performance.now()-S.t0),aff=g.pl>=1,ok=null,gain=0;
 if(buy){ok=Math.random()<c.p;gain=Math.round(amt*(ok?c.g:-c.l));g.pl+=gain}
-var R=CFG.rounds,r1=S.r+1,bb=Math.random()<.5,bs=Math.max(c.md,.15*g.bot),bg=0;if(bb&&bs<=g.bot){bg=Math.round(bs*(Math.random()<c.p?c.g:-c.l));g.bot+=bg}
-var row={round_no:r1,card_id:c.id,card_type:c.t,p:c.p,gain:c.g,loss:c.l,ev:Math.round(c.ev*1000)/1000,affordable:aff,bought:buy,amount:amt,decision_ms:ms,timeout:to,auto:auto,success:ok,player_gain:gain,player_balance:Math.round(g.pl),bot_balance:Math.round(g.bot),cap_cond:S.cap,ctrl_cond:S.ctrl};
-S.rounds.push(row);send("rounds",row);
-var t=to?"Čas vypršel, kolo se počítá jako „Nekoupit“.":!buy?"Nekoupili jste. Zůstatek se nezměnil.":ok?'Investice se zhodnotila: <span class="gain">+'+fmt(gain)+'</span>':'Investice se nezdařila: <span class="loss">−'+fmt(-gain)+'</span>',last=r1>=R;
-go('<div class="mute">Kolo '+r1+' z '+R+' – výsledek</div><div class="prog"><i style="width:'+(r1/R*100)+'%"></i></div><div class="card"><h2>'+c.name+'</h2><p>'+t+'</p><div class="card acct" style="margin:0"><div class="mute">Váš nový zůstatek</div><div class="amt">'+fmt(g.pl)+'</div></div><p class="mini" style="margin:.8rem 0 0">Průběžné pořadí: vy <b>'+fmt(g.pl)+'</b>, soupeř <b>'+fmt(g.bot)+'</b></p></div><button class="btn" id="b1">'+(last?"Dokončit hru":"Další kolo")+'</button>');
+var bb=Math.random()<CFG.botBuy,bs=Math.min(g.bot,Math.max(minDep(c,g.bot),Math.round(g.bot*rnd(CFG.botStakeMin,CFG.botStakeMax)/100)*100)),bg=0,bok=null;if(bb&&bs<=g.bot){bok=buy?ok:Math.random()<c.p;bg=Math.round(bs*(bok?c.g:-c.l));g.bot+=bg}else bb=false;
+g.rounds.push({card:c.id,type:c.t,pct:c.g,p:c.p,ev:c.ev,aff:aff,buy:buy,amt:amt,ms:ms,timeout:to,ok:ok,gain:gain,botBuy:bb,botGain:bg});
+var t=to?"Čas vypršel, kolo se počítá jako „Nekoupit“.":!buy?"Nekoupili jste. Zůstatek se nezměnil.":ok?'Investice se zhodnotila: <span class="gain">+'+fmt(gain)+'</span>':'Investice se nezdařila: <span class="loss">−'+fmt(-gain)+'</span>';
+var last=S.r+1>=CFG.rounds;
+go('<div class="mute">Hra '+g.n+', kolo '+(S.r+1)+' z '+CFG.rounds+' – výsledek</div><div class="prog"><i style="width:'+((S.r+1)/CFG.rounds*100)+'%"></i></div><div class="card"><h2>'+c.name+'</h2><p>'+t+'</p><div class="card acct" style="margin:0"><div class="mute">Váš nový zůstatek</div><div class="amt">'+fmt(g.pl)+'</div></div><p class="mini" style="margin:.8rem 0 0">Průběžné pořadí: vy <b>'+fmt(g.pl)+'</b>, soupeř <b>'+fmt(g.bot)+'</b></p></div><button class="btn" id="b1">'+(last?"Dokončit hru":"Další kolo")+'</button>');
 $("b1").onclick=function(){S.r++;last?endGame():round()}}
-function endGame(){var g=S.g;S.win=g.pl>g.bot?1:0;
-go('<h1>Hra skončila</h1><p>Váš zůstatek: <b>'+fmt(g.pl)+'</b>, zůstatek soupeře: <b>'+fmt(g.bot)+'</b>. '+(S.win?"Vyhráli jste.":"Prohráli jste.")+' Váš výnos za celou hru: <b>'+(g.pl>=g.pl0?"+":"−")+Math.abs(Math.round((g.pl/g.pl0-1)*100))+' %</b>.</p><div class="card"><h3>Čemu přisuzujete svůj výsledek?</h3><p class="mute">Posuňte jezdec podle toho, nakolik šlo o strategii a nakolik o náhodu.</p>'+sld("s0")+'</div><div class="card"><h3>Váš výsledek</h3><p class="mute">Do jaké míry souhlasíte (1 = vůbec ne, 7 = naprosto)?</p>'+lik("q",D.concat(A,M))+'</div><div id="err"></div><button class="btn" id="b1">Pokračovat</button>');
-$("b1").onclick=function(){var s=gs("s0"),q=gl("q",10);if(s===null||!q)return err("Odpovězte prosím na všechny otázky a posuňte jezdec.");S.ans.slider=s;q.forEach(function(v,i){S.ans[(i<3?"d"+(i+1):i<7?"a"+(i-2):"m"+(i-6))]=v});fin()}}
-function fin(){go('<h1>Ještě pár otázek</h1><div class="card"><h3>Soupeř</h3>'+lik("b",S2)+'</div><div class="card"><h3>Hra celkově</h3>'+lik("c",S3)+'</div><div class="card rd"><h3>Jak vypadal počáteční kapitál soupeře oproti vašemu?</h3><label><input type="radio" name="cp" value="mene"> Soupeř měl méně</label><label><input type="radio" name="cp" value="stejny"> Byl stejný</label><label><input type="radio" name="cp" value="vice"> Soupeř měl více</label><label><input type="radio" name="cp" value="nevsiml"> Nevšiml(a) jsem si</label></div><div class="card rd"><h3>Hráli jste podobnou hru už dříve?</h3><label><input type="radio" name="pb" value="ano"> Ano</label><label><input type="radio" name="pb" value="ne"> Ne</label></div><div class="card"><label for="ft2">Čeho se podle vás hra týkala? (volitelné)</label><textarea id="ft2" rows="3"></textarea></div><div id="err"></div><button class="btn" id="b1">Pokračovat</button>');
-$("b1").onclick=function(){var b=gl("b",S2),c=gl("c",S3),cp=document.querySelector('input[name="cp"]:checked'),pb=document.querySelector('input[name="pb"]:checked');if(!b||!c||!cp||!pb)return err("Odpovězte prosím na všechny povinné otázky.");
-b.forEach(function(v,i){S.ans["s"+(i+1)]=v});c.forEach(function(v,i){S.ans["g"+(i+1)]=v});S.ans.cap_perc=cp.value;S.ans.played_before=pb.value;S.ans.free_text=$("ft2").value.trim();deb()}}
-function deb(){go('<h1>Děkujeme za účast</h1><div class="card"><p>Hra sloužila ke zkoumání toho, jak lidé vysvětlují příčiny svých výsledků. Počáteční kapitál a to, zda o investicích rozhodujete vy, nebo počítač, byly hráčům přiděleny náhodně algoritmem a různí hráči dostali různé podmínky. Výsledky investic se skutečně losovaly podle uvedených šancí a všechny nabídky měly nulovou očekávanou hodnotu, takže volba karet neměla na očekávaný výsledek vliv. Soupeř byl řízen počítačem.</p><p style="margin:0">Pokud chcete znát podrobnosti o studii, napište nám na [e-mail výzkumníka] a uveďte svůj kód. Nehodnotíme vaše schopnosti a žádná odpověď není správná ani špatná.</p></div><div class="card"><h3>Mohou být vaše odpovědi použity ve výzkumu?</h3><div class="two"><button class="btn" id="y">Ano, odeslat data</button><button class="btn sec" id="n">Ne, data smazat</button></div></div>');
-$("y").onclick=function(){fin2("ano")};$("n").onclick=function(){fin2("ne")}}
-function fin2(d){var g=S.g,r=S.rounds,row={cap_cond:S.cap,ctrl_cond:S.ctrl,decision:d};
-if(d==="ano"){var b=r.filter(function(x){return x.bought});row.player_start=g.pl0;row.bot_start=g.bot0;row.player_end=Math.round(g.pl);row.bot_end=Math.round(g.bot);row.win=S.win;row.return_pct=Math.round((g.pl/g.pl0-1)*1000)/10;row.success=g.pl>g.pl0?1:0;row.buys=b.length;row.mean_ms=Math.round(r.reduce(function(s,x){return s+x.decision_ms},0)/r.length);for(var k in S.ans)row[k]=S.ans[k]}
-send("sessions",row);
-go('<h1>Hotovo</h1><div class="card"><p>'+(d==="ano"?"Vaše odpovědi byly odeslány.":"Vaše odpovědi nebudou zahrnuty do studie.")+' Děkujeme.</p><p class="mute" style="margin:0">Váš kód: <b>'+S.id+'</b>. Pokud budete chtít své údaje odstranit, napište nám a kód uveďte.</p></div>')}
-reset();
-if(!CFG.supabaseUrl)$("ft").textContent="Testovací režim: data se neodesílají. Podmínky: kapitál "+S.cap+", kontrola "+S.ctrl+".";
+function endGame(){var g=S.g;g.win=g.pl>g.bot?1:g.pl<g.bot?-1:0;S.v.games.push(g);
+go('<h1>Hra č. '+g.n+' skončila</h1><p>Váš zůstatek: <b>'+fmt(g.pl)+'</b>, zůstatek soupeře: <b>'+fmt(g.bot)+'</b>. '+(g.win>0?"Vyhráli jste.":g.win<0?"Prohráli jste.":"Skončilo to remízou.")+'</p><div class="card"><h3>'+TEXTY.posuvnikOtazka+'</h3><p class="mute">'+TEXTY.posuvnikPopis+'</p>'+sld("s0")+'</div><div class="card"><p class="mute" style="margin:0 0 .4rem">'+TEXTY.zaslouzenostPopis+'</p>'+lik("z",[TEXTY.zaslouzenost])+'</div>'+(S.demo?'':demoHtml())+'<div id="err"></div><button class="btn" id="fn">Pokračovat</button>');
+function save(){var s=gs("s0"),z=gl("z",1);if(s===null||!z)return err("Posuňte prosím jezdec a odpovězte na otázku.");
+if(!S.demo){var gd=document.querySelector('input[name="gd"]:checked'),yr=Math.round(+$("yr").value),e=gl("e",1);if(!gd||!e)return err("Odpovězte prosím na všechny otázky.");if(!(yr>=1920&&yr<=new Date().getFullYear()-10))return err("Zadejte platný rok narození.");S.demo={gender:gd.value,birthYear:yr,experience:e[0]};S.v.demo=S.demo}
+g.self={slider:s,deserved:z[0]};return true}
+$("fn").onclick=function(){if(save())deb()}}
+function demoHtml(){return'<div class="card rd"><h3>'+TEXTY.udajeNadpis+'</h3><p class="mute" style="margin:0 0 .4rem">'+TEXTY.gender+'</p>'+TEXTY.genderMoznosti.map(function(o){return'<label><input type="radio" name="gd" value="'+o[0]+'"> '+o[1]+'</label>'}).join("")+'<label for="yr" style="margin-top:.8rem">'+TEXTY.rok+'</label><input type="number" id="yr" min="1920" max="'+new Date().getFullYear()+'" placeholder="'+TEXTY.rokNapoveda+'" style="max-width:240px"><p class="mute" style="margin:1rem 0 .4rem">'+TEXTY.zkusenostPopis+'</p>'+lik("e",[TEXTY.zkusenost])+'</div>'}
+function uuid(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c=="x"?r:r&3|8).toString(16)})}
+function deb(){go('<h1>'+TEXTY.debNadpis+'</h1><div class="card"><p>'+TEXTY.debOdstavec+'</p><p style="margin:0">'+TEXTY.debKontakt+'</p></div><div class="card"><h3>'+TEXTY.debOtazka+'</h3><div class="two"><button class="btn" id="y">'+TEXTY.debAno+'</button><button class="btn sec" id="n">'+TEXTY.debNe+'</button></div><div id="err" role="alert"></div></div>');
+$("y").onclick=function(){var b=this;b.disabled=true;$("n").disabled=true;b.textContent=TEXTY.odesilam;$("err").textContent="";submit(S.v).then(function(){S.v.decision="ano";thanks(TEXTY.diky)},function(){b.disabled=false;$("n").disabled=false;b.textContent=TEXTY.debAno;err(TEXTY.chybaOdeslani)})};
+$("n").onclick=function(){S.v.decision="ne";thanks(TEXTY.smazano)}}
+/* Odeslání jedné hry do Supabase (volá se jen po souhlasu). Přezdívka se NEODESÍLÁ. */
+function submit(v){
+if(!/^https?:/.test(SUPABASE.url))return Promise.reject(new Error("Supabase není nastaven"));
+var g=v.games[0],d=v.demo||{};
+var hra={id:g.uid,ucastnik:v.id,cislo_hry:g.n,podminka:g.cond,kapital_hrac:g.plCap,kapital_bot:g.botCap,naskok:g.adv,konec_hrac:g.pl,konec_bot:g.bot,vysledek:g.win,posuvnik:g.self.slider,zaslouzenost:+g.self.deserved,gender:d.gender,rok_narozeni:d.birthYear,zkusenost:+d.experience};
+var kola=g.rounds.map(function(r,i){return{kolo:i+1,karta:r.card,typ:r.type,sance:r.p,zmena_pct:r.pct,koupil:r.buy,castka:r.amt,cas_ms:r.ms,vyprsel:r.timeout,uspech:r.ok,zmena_hrac:r.gain,bot_koupil:r.botBuy,bot_zmena:r.botGain}});
+return fetch(SUPABASE.url.replace(/\/$/,"")+"/rest/v1/rpc/ulozit_hru",{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE.key},body:JSON.stringify({p_hra:hra,p_kola:kola})}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status)})}
+function thanks(m){go('<h1>'+TEXTY.znovuNadpis+'</h1><div class="card"><p>'+m+'</p></div><div class="card"><h3>'+TEXTY.znovuOtazka+'</h3><p class="mute">'+TEXTY.znovuPopis+'</p><button class="btn" id="again">'+TEXTY.znovuTlacitko+'</button></div>');$("again").onclick=again}
+function again(){S.v={id:S.v.id,nick:S.v.nick,run:S.run,games:[],demo:S.demo,decision:""};intro()}
 consent();
 </script>
 </body>
